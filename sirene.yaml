@@ -1,6 +1,16 @@
 #
 # Flashed using soldered wires.
 #
+# PINOUT SOLDERED WIRES:
+#
+# | COLOR  | FUNCTION | PIN |
+# | -------|----------|-----|
+# | Yellow | CEN      | 3   |
+# | Red    | 3V3      | 8   |
+# | Black  | GND      | 9   |
+# | Green  | RX2      | 11  |
+# | White  | TX2      | 12  |
+#
 # NOTE: Connecting to WiFi crashes when powered by USB, also when powered by external power supply. It only works when using mains power.
 #
 # - https://community.home-assistant.io/t/tuya-wr3-smart-siren/732731
