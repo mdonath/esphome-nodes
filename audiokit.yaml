@@ -1,0 +1,274 @@
+#
+# ESPHome configuration for the Audio Kit board (ESP32-A1S + ES8388 DAC + I2S audio output)
+#
+# WIP: Stutters and crashes when playing audio, especially when using the SendSpin source. This is likely due to insufficient PSRAM allocation for the audio buffers.
+#
+substitutions:
+  device_name: audiokit
+  friendly_name: Audio Kit
+  api_encryption_key: !secret audiokit_api_encryption_key
+
+
+packages:
+  wifi: !include common/wifi.yaml
+  always: !include common/always.yaml
+
+wifi:
+  power_save_mode: none
+
+network:
+  enable_high_performance: false
+
+
+esphome:
+
+
+http_request:
+  verify_ssl: false
+
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+
+psram:
+  mode: quad
+  speed: 80MHz
+  ignore_not_found: false
+
+
+i2c:
+  sda: GPIO33
+  scl: GPIO32
+  frequency: 100kHz
+
+
+audio_dac:
+  - platform: es8388
+    id: es8388_dac 
+    volume_min_db: -45dB
+    volume_max_db: 0dB
+
+
+i2s_audio:
+  - id: i2s_output
+    i2s_lrclk_pin: GPIO25
+    i2s_bclk_pin: GPIO27
+    i2s_mclk_pin: GPIO0
+
+
+select:
+  - platform: es8388
+    es8388_id: es8388_dac
+    dac_output:
+      name: "DAC Output"
+      initial_option: "BOTH"
+
+
+speaker:
+  - platform: i2s_audio
+    id: i2s_out
+    i2s_audio_id: i2s_output
+    dac_type: external
+    i2s_dout_pin: GPIO26
+    sample_rate: 48000
+    bits_per_sample: 16bit
+    channel: stereo
+    audio_dac: es8388_dac
+    buffer_duration: 180ms   # <-- Terug naar 100ms (spaart ~77 kB interne SRAM!)
+
+  - platform: mixer
+    id: audio_mixer
+    output_speaker: i2s_out
+    num_channels: 2
+    task_stack_in_psram: true
+    source_speakers:
+      - id: media_source_speaker
+        timeout: never
+      - id: announcement_source_speaker
+        timeout: never
+
+  - platform: resampler
+    id: media_resampler
+    output_speaker: media_source_speaker
+    sample_rate: 48000
+    bits_per_sample: 16
+    buffer_duration: 1000ms # Verhoog van 500ms naar 1000ms
+    task_stack_in_psram: true
+
+  - platform: resampler
+    id: announcement_resampler
+    output_speaker: announcement_source_speaker
+    sample_rate: 48000
+    bits_per_sample: 16
+    task_stack_in_psram: true
+
+
+sendspin:
+  id: sendspin_hub
+  task_stack_in_psram: true
+
+
+media_source:
+  - platform: audio_http
+    id: http_media_source
+    buffer_size: 500000
+
+  - platform: audio_http
+    id: http_announcement_source
+    buffer_size: 100000
+
+  - platform: sendspin
+    id: sendspin_media_source
+    decode_memory: internal
+    buffer_size: 1500000 # Verhoog van 1 MB naar 1.5 MB (in PSRAM)
+
+media_player:
+  - platform: speaker_source
+    id: ha_player
+    name: "ESP32 Audio Kit"
+    volume_increment: 0.05
+    volume_min: 0.0
+    volume_max: 1.0
+    media_pipeline:
+      speaker: media_resampler
+      num_channels: 2
+      sample_rate: 48000
+      format: NONE
+      sources:
+        - http_media_source
+        - sendspin_media_source
+    announcement_pipeline:
+      speaker: announcement_resampler
+      num_channels: 2
+      sample_rate: 48000
+      format: NONE
+      sources:
+        - http_announcement_source
+
+  - platform: sendspin
+    id: sendspin_player
+    name: "Audio Kit Sendspin"
+
+
+switch:
+  - platform: gpio
+    pin: GPIO21
+    name: "AMP Switch"
+    restore_mode: ALWAYS_ON
+
+
+binary_sensor:
+  - platform: gpio
+    name: "Earphone Jack Status"
+    pin:
+      number: GPIO39
+      inverted: true
+      mode:
+        input: true
+
+  # KEY1 (GPIO36 - input-only, has external pull-up)
+  - platform: gpio
+    name: "Key 1"
+    pin:
+      number: GPIO36
+      mode:
+        input: true
+      inverted: true
+    filters:
+      - delayed_off: 10ms
+    on_press:
+      - media_player.toggle: ha_player
+
+  # KEY2 (GPIO13 - requires internal pull-up + DIP switch 1 ON, 2 OFF)
+  - platform: gpio
+    name: "Key 2"
+    pin:
+      number: GPIO13
+      inverted: true
+      mode:
+        input: true
+        pullup: true  # has no external pull-up resistor
+    filters:
+      - delayed_off: 10ms
+    on_press:
+      - media_player.volume_down: ha_player
+
+  # KEY3 (GPIO19 - shared with LED D5, has external pull-up)
+  - platform: gpio
+    name: "Key 3"
+    pin:
+      number: GPIO19 # /!\ Conflicts with light_output_2
+      mode:
+        input: true
+      inverted: true
+    filters:
+      - delayed_off: 10ms
+    on_press:
+      - media_player.volume_up: ha_player
+
+  # KEY4 (GPIO23 - requires internal pull-up)
+  - platform: gpio
+    name: "Key 4"
+    pin:
+      number: GPIO23
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    filters:
+      - delayed_off: 10ms
+    on_press:
+      - if:
+          condition:
+            lambda: 'return id(ha_player).is_muted();'
+          then:
+            - media_player.unmute: ha_player
+          else:
+            - media_player.mute: ha_player
+
+  - platform: gpio
+    name: "Key 5"
+    pin:
+      number: GPIO18
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    filters:
+      - delayed_off: 10ms
+
+  - platform: gpio
+    name: "Key 6"
+    pin:
+      number: GPIO05
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    filters:
+      - delayed_off: 10ms
+
+
+light:
+  - platform: binary
+    name: "Test LED 1" # D4
+    output: light_output_1
+
+  # - platform: binary
+  #   name: "Test LED 2" # D5
+  #   output: light_output_2
+
+
+output:
+  - id: light_output_1
+    platform: gpio
+    pin: GPIO22
+    inverted: true
+
+  # - id: light_output_2
+  #   platform: gpio
+  #   pin: GPIO19 # Conflicts with Key 3
+  #   inverted: true
