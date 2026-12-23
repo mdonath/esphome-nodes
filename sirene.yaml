@@ -1,22 +1,56 @@
 #
 # Flashed using soldered wires.
 #
-# PINOUT SOLDERED WIRES:
+## NOTE: Connecting to WiFi crashes when powered by USB, also when powered by external power supply. It only works when using mains power.
 #
-# | COLOR  | FUNCTION | PIN |
-# | -------|----------|-----|
-# | Yellow | CEN      | 3   |
-# | Red    | 3V3      | 8   |
-# | Black  | GND      | 9   |
-# | Green  | RX2      | 11  |
-# | White  | TX2      | 12  |
+# In order to flash the chip, you need to enable download mode. This is done by resetting the chip while pulling down the TX2 pin.
 #
-# NOTE: Connecting to WiFi crashes when powered by USB, also when powered by external power supply. It only works when using mains power.
+# Do this, in order:
+# 
+# 1. connect CEN to GND
+# 2. connect TX2 to GND
+# 3. release CEN from GND
+# 4. release TX2 from GND
 #
 # - https://community.home-assistant.io/t/tuya-wr3-smart-siren/732731
 # - https://docs.libretiny.eu/docs/getting-started/
 # - https://developer.tuya.com/en/docs/iot/wr3-module-datasheet?id=K9g3ainzbj9z1
 #
+# ### PINOUT SOLDERED WIRES:
+#
+# | Color  | Function | Pin |
+# | ------ | -------- | --- |
+# | Yellow | CHIP_EN  | 3   | 
+# | Red    | 3V3      | 8   |
+# | Black  | GND      | 9   |
+# | Green  | RX2      | 11  |
+# | White  | TX2      | 12  |
+#
+# ### PINOUT WR3 MODULE:
+#
+# | Pin | Symbol   | I/O type | Function                                                                          |
+# | --- | -------- | -------- | --------------------------------------------------------------------------------- |
+# | 1   | NC       | /        |Pulled up and not connected, to be compatible with other modules                   |
+# | 2   | GPIOA_22 | I/O      | GPIOA_22, hardware PWM, Pin 31 of the IC                                          |
+# | 3   | CHIP_EN  | I/O      | When software disables the function, connection by a user fails                   |
+# | 4   | GPIOA_19 | I/O      | GPIOA_19, a universal I/O port, Pin 30 of the IC                                  |
+# | 5   | GPIOA_14 | I/O      | GPIOA_14, hardware PWM, Pin 13 of the IC                                          |
+# | 6   | GPIOA_15 | I/O      | GPIOA_15, hardware PWM, Pin 14 of the IC                                          |
+# | 7   | GPIOA_0  | I/O      | GPIOA_0, which cannot be pulled high when powered on, and which is                |
+# |     |          |          | configurable after the level is pulled to be high, hardware PWM, Pin 16 of the IC |
+# | 8   | VD33     | P        | Power supply pin (3.3V)                                                           |
+# | 9   | GND      | P        | Power supply reference ground                                                     |
+# | 10  | ADC      | AI       | ADC port, the maximum input voltage is 5V                                         |
+# | 11  | GPIOA_29 | I/O      | UART_Log_RXD (used to print the internal information of the module), which can be |
+# |     |          |          | configured as a universal GPIO. The module has been pulled up. The pin cannot be  |
+# |     |          |          | triggered at high level                                                           |
+# | 12  | GPIOA_30 | I/O      | UART_Log_TXD (used to print the internal information of the module), which can be |
+# |     |          |          | configured as a universal GPIO                                                    |
+# | 13  | GPIOA_5  | I/O      | GPIOA_5, hardware PWM, Pin 28 of IC                                               |
+# | 14  | GPIOA_12 | I/O      | GPIOA_12, hardware PWM, Pin 17 of IC                                              |
+# | 15  | RXD      | I/O      | UART0_RXD (user-side serial interface)                                            |
+# | 16  | TXD      | I/O      | UART0_TXD (user-side serial interface)                                            |
+
 
 substitutions:
   device_name: sirene
